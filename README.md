@@ -1,6 +1,10 @@
-# Tensor Processing Unit Version 2
+![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+
+# Tensor Processing Unit 
 
 Background:
+
+Note: I for [WilliamZhang20](https://github.com/WilliamZhang20)
 
 - After reading Elon Musk discuss the efficiency trade-offs between integer and floating-point computation for Tesla AI5/AI6 chips in an [X thread](https://x.com/elonmusk/status/1987885633004831109), I thought of testing the idea myself using free ASIC tools on Tiny Tapeout.
 - Since I already have a fully-fledged [TPU](https://github.com/WilliamZhang20/ECE298A-TPU) that does 8-bit integer (INT8) arithmetic we only just convert some logic to FP8 and make sure everything else works.
