@@ -130,6 +130,7 @@ module tt_um_tpu (
                     uo_out  = tail_hold[15:8];
                     uio_out = tail_hold[7:0];
                 end
+                default: ;
             endcase
         end
     end

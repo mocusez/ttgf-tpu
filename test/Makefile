@@ -43,13 +43,15 @@ endif
 # Allow sharing configuration between design and testbench via `include`:
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 
-.PHONY: all test-mac test-nn test-top
+.PHONY: tests test-mac test-nn test-top
+.DEFAULT_GOAL := tests
 
-all:
+tests:
 	$(MAKE) test-mac test-nn test-top
 
 test-mac:
 	$(MAKE) clean
+	mkdir -p $(WAVES_ROOT)/mac/wave
 	$(MAKE) sim \
 		TOPLEVEL=tb \
 		COCOTB_TEST_MODULES=test_mac \
@@ -60,6 +62,7 @@ test-mac:
 
 test-nn:
 	$(MAKE) clean
+	mkdir -p $(WAVES_ROOT)/tpu/wave
 	$(MAKE) sim \
 		TOPLEVEL=tb \
 		COCOTB_TEST_MODULES=train_mnist_net \
@@ -70,6 +73,7 @@ test-nn:
 
 test-top:
 	$(MAKE) clean
+	mkdir -p $(WAVES_ROOT)/tpu/wave
 	$(MAKE) sim \
 		TOPLEVEL=tb \
 		COCOTB_TEST_MODULES=test_tpu \

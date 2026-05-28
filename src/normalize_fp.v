@@ -24,7 +24,9 @@ module int18_to_bf16_lzd #(
     assign normalized = mag << lz;
 
     assign mant = normalized[16:10];
-    
+
+    wire _unused_norm = &{normalized[17], normalized[9:0]};
+
     always @(*) begin
         exp = 8'b0;
         if (mag == 18'd0) begin
@@ -36,7 +38,7 @@ module int18_to_bf16_lzd #(
                 bf16 = {sign, 8'hFF, 7'd0}; // Overflow (infinity)
             end else begin
                 // Convert to biased exponent and assemble BF16
-                exp = exp_unbiased + BF16_BIAS;
+                exp = 8'(exp_unbiased + 9'(BF16_BIAS));
                 bf16 = {sign, exp, mant};
             end
         end
