@@ -1,0 +1,52 @@
+# Coverage waivers for TPUv2 src/*.v
+#
+# Each payload line has the form:   <basename>:<line>   # <rationale>
+# Lines starting with "#" are comments; section headers also begin with "#".
+# Waivered file:line pairs are removed from BOTH numerator and denominator by
+# test/scripts/cov_summary.py when computing per-file line% / toggle% / branch%.
+#
+# Rule: every waiver MUST cite a STRUCTURAL reason (arithmetically /
+# combinationally impossible). "We could not think of a stimulus" is
+# rejected. New waivers require Architect review.
+
+## normalize_fp.v — BF16 underflow / overflow branches structurally unreachable
+#
+# Structural envelope (proof reproduced from spec/plan):
+#
+#   acc is signed [17:0]                      => |mag| <= 2^17
+#   lz in [0, 17] when mag != 0               (LZD on 18-bit input)
+#   FRAC_BITS = 8                             (module parameter)
+#
+#   exp_unbiased = 17 - lz - FRAC_BITS = 9 - lz
+#                in [-8, +9]
+#
+#   biased_exp = exp_unbiased + 127           (BF16_BIAS)
+#              in [119, 136]
+#              SUBSET OF the BF16 valid range [1, 254]
+#
+# Therefore:
+#   (exp_unbiased + 127) < 0    is ALWAYS false   (no underflow flush)
+#   (exp_unbiased + 127) > 255  is ALWAYS false   (no overflow to Inf)
+#
+# This bound is purely geometric. It is independent of FP8 input distribution,
+# so it remains correct even if upstream encoding changes. FP8(E4M3) <= 448 < 2^17
+# is a corroborating example, not the primary justification.
+
+normalize_fp.v:33   # Underflow guard (exp_unbiased+127 < 0) — structurally unreachable per envelope above
+normalize_fp.v:34   # Underflow flush body — gated by line 33; same envelope
+normalize_fp.v:35   # Overflow guard (exp_unbiased+127 > 255) — structurally unreachable per envelope above
+normalize_fp.v:36   # Overflow infinity body — gated by line 35; same envelope
+
+## Lint Notes — mirror of test/verilator_config.vlt entries
+#
+# The .vlt file is the MASTER source for Verilator lint suppressions; this
+# section is an audit-friendly mirror. If they drift, the .vlt wins.
+#
+# Rule × scope                                              | Justification (short)
+# --------------------------------------------------------- | ---------------------
+# EOFNEWLINE  | src/normalize_fp.v:61                       | Cosmetic POSIX EOF; src/ byte-identity invariant.
+# DECLFILENAME| src/tpu.v:8 (tt_um_tpu)                     | Tiny Tapeout `tt_um_` prefix convention.
+# DECLFILENAME| src/normalize_fp.v:1 (int18_to_bf16_lzd)    | Two modules co-located by design.
+# WIDTHTRUNC  | src/normalize_fp.v:39 (exp = unbiased+BIAS) | Verilog 32-bit promotion; runtime bounded by envelope above.
+# UNUSEDSIGNAL| src/normalize_fp.v:15 (normalized[17,9:0])  | Only bits [16:10] feed BF16 mantissa; rest kept for shift-width symmetry.
+# CASEINCOMPLETE| src/tpu.v:116 (stat_weights mode case)    | Patterns 0..3 unreachable in stat_weights branch by FSM construction.

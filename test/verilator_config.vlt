@@ -1,0 +1,50 @@
+`verilator_config
+
+// Lint waiver file for TPUv2 coverage path.
+// Authoritative source for Verilator lint suppressions; mirrored for audit in
+// test/coverage_waivers.txt "Lint Notes". src/*.v MUST stay byte-identical.
+// VL 5.044 `lint_off -file <glob>` is unreliable for elab-stage rules
+// (DECLFILENAME / WIDTHTRUNC / UNUSEDSIGNAL / CASEINCOMPLETE), so those are
+// rule-global with per-entry comments naming the specific file:line target.
+
+// reason: src/normalize_fp.v:61 — file lacks trailing newline at EOF.
+//   Cosmetic-only POSIX warning. Patching src/ to add a newline would break
+//   the "src/ byte-identical" invariant required by the consensus plan
+//   (Architect caveat #2). Parse-stage rule; -file glob works here.
+lint_off -rule EOFNEWLINE -file "*/normalize_fp.v"
+
+// reason: scope = src/tpu.v:8 (module tt_um_tpu) AND src/normalize_fp.v:1
+//   (module int18_to_bf16_lzd). Both filename mismatches are intentional:
+//   tpu.v hosts the Tiny Tapeout `tt_um_` prefixed top module per TT
+//   submission convention; normalize_fp.v co-locates `int18_to_bf16_lzd`
+//   + `lzd18` because the LZD chain is only consumed by the BF16 converter
+//   and the existing harness loads both from one file. Rule-global because
+//   elab-time -file glob is unreliable in this VL version.
+lint_off -rule DECLFILENAME
+
+// reason: scope = src/normalize_fp.v:39 — `exp = exp_unbiased + BF16_BIAS`
+//   where `exp_unbiased` is `signed [8:0]` and `BF16_BIAS` is the unsized
+//   int 127. Verilog promotes the RHS to 32 bits; the assignment to 8-bit
+//   `exp` truncates. The structural envelope proven by the spec/plan
+//   (`mag in [0, 2^17]`, `FRAC_BITS=8` => biased exp in [119,136]
+//   subset of [1,254]) guarantees no actual runtime overflow. Bit-equivalent
+//   under Icarus (verified by all 7 functional tests + new boundary suite).
+//   Rule-global; only fires at this one site in the codebase.
+lint_off -rule WIDTHTRUNC
+
+// reason: scope = src/normalize_fp.v:15 — `wire [17:0] normalized` is
+//   `mag << lz`, but only bits [16:10] feed the BF16 mantissa (per IEEE
+//   BF16 7-bit mantissa width). The unused [17,9:0] bits are kept for
+//   symmetry with the LZD chain output width; pruning them requires editing
+//   src/normalize_fp.v which is forbidden by the byte-identity invariant.
+//   Rule-global; only fires at this one site in the codebase.
+lint_off -rule UNUSEDSIGNAL
+
+// reason: scope = src/tpu.v:116 — `case (mem_addr)` inside the
+//   `stat_weights` branch only enumerates mem_addr = 4..7 because those are
+//   the only valid output phases in stat_weights mode (per control_unit.v
+//   FSM's stat_weights wrap-to-4 behavior). Patterns 0..3 are unreachable
+//   from this case statement at runtime; the companion case at tpu.v:104
+//   covers them in the !stat_weights branch. Mutually exclusive by FSM
+//   construction. Rule-global; only fires at this one site.
+lint_off -rule CASEINCOMPLETE
