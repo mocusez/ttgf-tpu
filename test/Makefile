@@ -52,7 +52,7 @@ test-mac:
 	$(MAKE) clean
 	$(MAKE) sim \
 		TOPLEVEL=tb \
-		MODULE=test_mac \
+		COCOTB_TEST_MODULES=test_mac \
 		VERILOG_SOURCES="$(WAVES_ROOT)/mac/tb.v $(addprefix $(SRC_DIR)/,PE.v normalize_fp.v)" \
 		PYTHONPATH=$(WAVES_ROOT)/mac \
 		WAVES_DIR=$(WAVES_ROOT)/mac/wave \
@@ -62,7 +62,7 @@ test-nn:
 	$(MAKE) clean
 	$(MAKE) sim \
 		TOPLEVEL=tb \
-		MODULE=train_mnist_net \
+		COCOTB_TEST_MODULES=train_mnist_net \
 		VERILOG_SOURCES="$(WAVES_ROOT)/tpu/tb.v $(addprefix $(SRC_DIR)/,tpu.v systolic_array_2x2.v PE.v normalize_fp.v control_unit.v memory.v)" \
 		PYTHONPATH=$(WAVES_ROOT)/tpu \
 		WAVES_DIR=$(WAVES_ROOT)/tpu/wave \
@@ -72,7 +72,7 @@ test-top:
 	$(MAKE) clean
 	$(MAKE) sim \
 		TOPLEVEL=tb \
-		MODULE=test_tpu \
+		COCOTB_TEST_MODULES=test_tpu \
 		VERILOG_SOURCES="$(WAVES_ROOT)/tpu/tb.v $(addprefix $(SRC_DIR)/,tpu.v systolic_array_2x2.v PE.v normalize_fp.v control_unit.v memory.v)" \
 		PYTHONPATH=$(WAVES_ROOT)/tpu \
 		WAVES_DIR=$(WAVES_ROOT)/tpu/wave \
@@ -102,7 +102,7 @@ coverage-mac:
 	$(MAKE) sim \
 		SIM=verilator \
 		TOPLEVEL=tb \
-		MODULE=test_mac \
+		COCOTB_TEST_MODULES=test_mac \
 		SIM_BUILD=$(COV_BUILD)/mac \
 		VERILOG_SOURCES="$(WAVES_ROOT)/mac/tb.v $(VERILATOR_VLT) $(addprefix $(SRC_DIR)/,PE.v normalize_fp.v)" \
 		PYTHONPATH=$(WAVES_ROOT)/mac \
@@ -119,7 +119,7 @@ coverage-top:
 	$(MAKE) sim \
 		SIM=verilator \
 		TOPLEVEL=tb \
-		MODULE=test_tpu \
+		COCOTB_TEST_MODULES=test_tpu \
 		SIM_BUILD=$(COV_BUILD)/top \
 		VERILOG_SOURCES="$(WAVES_ROOT)/tpu/tb.v $(VERILATOR_VLT) $(addprefix $(SRC_DIR)/,tpu.v systolic_array_2x2.v PE.v normalize_fp.v control_unit.v memory.v)" \
 		PYTHONPATH=$(WAVES_ROOT)/tpu \
