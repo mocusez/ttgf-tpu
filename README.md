@@ -1,5 +1,10 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
+> This repository is a GF migration of https://github.com/WilliamZhang20/TPUv2, based on commit - 3716f15e93a76810a59d11f1a657aaada6702c16.
+>
+> The frequency has been reduced according to GF's process, and additional testing has been added.
+
+
 # Tensor Processing Unit 
 
 Background:
