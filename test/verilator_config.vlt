@@ -40,11 +40,6 @@ lint_off -rule WIDTHTRUNC
 //   Rule-global; only fires at this one site in the codebase.
 lint_off -rule UNUSEDSIGNAL
 
-// reason: scope = src/tpu.v:116 — `case (mem_addr)` inside the
-//   `stat_weights` branch only enumerates mem_addr = 4..7 because those are
-//   the only valid output phases in stat_weights mode (per control_unit.v
-//   FSM's stat_weights wrap-to-4 behavior). Patterns 0..3 are unreachable
-//   from this case statement at runtime; the companion case at tpu.v:104
-//   covers them in the !stat_weights branch. Mutually exclusive by FSM
-//   construction. Rule-global; only fires at this one site.
-lint_off -rule CASEINCOMPLETE
+// (Historical: CASEINCOMPLETE waiver removed.) The pin-direction refactor
+//   unified the output mux to a single 8-entry case (`mem_addr` 0..7), so
+//   the case is now structurally complete and no waiver is required.

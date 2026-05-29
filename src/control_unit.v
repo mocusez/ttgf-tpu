@@ -17,6 +17,11 @@ module control_unit (
 
     reg [2:0] mmu_cycle; // Counting Systolic Array Stages
 
+    // stat_weights / load_weights are accepted for protocol compatibility but
+    // no longer influence the FSM; the wrap policy is unified (7 -> 0) so
+    // uo_out can serialize all four bf16 results across both modes.
+    wire _unused_cu = &{stat_weights, load_weights};
+
     // Done signal and clear signal
     assign clear = (mmu_cycle == 3'b000);
 
@@ -38,12 +43,8 @@ module control_unit (
                 mmu_cycle <= 0; // systolic cycling begins at 5th load
             end else begin
                 mmu_cycle <= mmu_cycle + 1;
-                if (mem_addr == 3'b111) begin 
-                    if (!stat_weights || (stat_weights && load_weights)) begin
-                        mem_addr <= 0;
-                    end else if (stat_weights && !load_weights) begin
-                        mem_addr <= 4;
-                    end
+                if (mem_addr == 3'b111) begin
+                    mem_addr <= 0;
                 end
             end
         end

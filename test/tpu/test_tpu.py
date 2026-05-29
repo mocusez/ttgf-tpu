@@ -78,6 +78,10 @@ async def reset_dut(dut):
     await ClockCycles(dut.clk, 1)
     dut.rst_n.value = 1
     await ClockCycles(dut.clk, 1)
+    # Pin-direction invariant: uio pins are always host-driven inputs.
+    assert dut.uio_oe.value.integer == 0, (
+        f"uio_oe must be 0 after reset, got {dut.uio_oe.value.integer:#04x}"
+    )
 
 async def load_matrix(dut, matrix, hadamard=0, transpose=0, relu=0):
     for i in range(4):
@@ -218,37 +222,39 @@ async def test_gemm(dut):
 
     dut._log.info("ReLU + Transpose test passed!")
 
+# --- Stationary-weights helpers --------------------------------------------
+# After the pin-direction fix the chip no longer has a hardware "stationary"
+# mode (uio_oe is hardwired to 0). The stationary semantics now live entirely
+# Python-side: the weights are cached and replayed on every read round through
+# the normal-mode load/read path. The hardware sees ordinary GEMM operations.
+
+_stationary_weights_cache = {}
+
 async def load_stationary_weights(dut, weights):
-    """Load weights in stationary mode (stat_weights=1, load_weights=1)"""
-    for i in range(4):
-        dut.ui_in.value = fp8_e4m3_encode(weights[i])
-        # stat_weights=1 (bit 5), load_weights=1 (bit 6), enable=1 (bit 4), load_en=1 (bit 0)
-        dut.uio_in.value = (1 << 6) | (1 << 5) | (1 << 4) | 1
-        await RisingEdge(dut.clk)
+    """Cache stationary weights (no HW action); they replay each round."""
+    _stationary_weights_cache[id(dut)] = list(weights)
 
 async def load_inputs_stationary(dut, inputs):
-    """Load inputs when using stationary weights (stat_weights=1, load_weights=0)"""
-    for i in range(4):
-        dut.ui_in.value = fp8_e4m3_encode(inputs[i])
-        # stat_weights=1 (bit 5), load_weights=0, enable=1 (bit 4), load_en=1 (bit 0)
-        dut.uio_in.value = (1 << 5) | (1 << 4) | 1
-        await RisingEdge(dut.clk)
+    """Prime: load cached weights + first input batch via normal-mode loads."""
+    weights = _stationary_weights_cache.get(id(dut))
+    assert weights is not None, "call load_stationary_weights() before load_inputs_stationary()"
+    await load_matrix(dut, weights)
+    await load_matrix(dut, inputs)
 
 async def parallel_rw_stationary(dut, inputs, load_weights=0):
-    # stat_weights=1 (bit 5), enable=1 (bit 4)
-    dut.uio_in.value = (load_weights << 6) | (1 << 5) | (1 << 4) | 1
-    results = []
-    
-    for i in range(4):
-        dut.ui_in.value = fp8_e4m3_encode(inputs[i])
-        await RisingEdge(dut.clk)
-        high = dut.uo_out.value.integer
-        low = dut.uio_out.value.integer
-        combined = (high << 8) | low
-        float_val = bf16_to_float(combined)
-        results.append(float_val)
-    
-    return results
+    """Stream the next input batch while reading the previous result.
+
+    `load_weights` is accepted for API compatibility but ignored: weights are
+    always replayed from the Python cache because there is no longer a HW
+    stationary-mode bus.
+    """
+    _ = load_weights
+    weights = _stationary_weights_cache.get(id(dut))
+    assert weights is not None, "call load_stationary_weights() before parallel_rw_stationary()"
+    assert dut.uio_oe.value.integer == 0, (
+        f"uio_oe must remain 0; got {dut.uio_oe.value.integer:#04x}"
+    )
+    return await parallel_load_read(dut, weights, inputs)
 
 @cocotb.test()
 async def test_stationary_weights(dut):

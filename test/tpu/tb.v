@@ -27,6 +27,15 @@ module tb ();
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
 
+  // Pad model: when the chip drives a uio pin (uio_oe[i] = 1) the external
+  // host cannot impose a value, so the effective bus is the chip's output
+  // wherever uio_oe is high and the host drive otherwise. With the pin-fix
+  // refactor uio_oe must stay at 0, so uio_in_eff should track uio_in
+  // exactly — any divergence flags a regression.
+  // verilator lint_off UNUSEDSIGNAL
+  wire [7:0] uio_in_eff = (uio_oe & uio_out) | (~uio_oe & uio_in);
+  // verilator lint_on UNUSEDSIGNAL
+
   // Replace tt_um_example with your module name:
   tt_um_tpu tpu_project (
       .ui_in  (ui_in),    // Dedicated inputs

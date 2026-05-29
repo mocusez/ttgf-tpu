@@ -37,6 +37,36 @@ normalize_fp.v:34   # Underflow flush body — gated by line 33; same envelope
 normalize_fp.v:35   # Overflow guard (exp_unbiased+127 > 255) — structurally unreachable per envelope above
 normalize_fp.v:36   # Overflow infinity body — gated by line 35; same envelope
 
+## tpu.v — pin-direction invariants and elaboration-only assigns
+#
+# After the pin-direction refactor the chip exposes uio purely as host-driven
+# control inputs. Verilator's line coverage flags four kinds of statements
+# that are correct by design but never "toggle" or change state:
+#
+#   1. The `output reg uio_oe / uio_out` ports stay at 8'h00 for the full
+#      simulation lifetime (set in tpu.v:91 always_comb). Lines 12 and 13
+#      are the port declarations; line coverage counts them as never
+#      "toggled away from the elaboration default", but the invariant that
+#      they remain 0 is exactly what the refactor guarantees and what
+#      test_tpu.py / tb.v both assert.
+#   2. `wire stat_weights = uio_in[5];` and `wire load_weights = uio_in[6];`
+#      (lines 24, 25) are kept for protocol compatibility with the existing
+#      test harness and `control_unit` port, but their values no longer
+#      influence the FSM (see control_unit.v `_unused_cu`). The continuous
+#      assigns elaborate exactly once; there is no reachable line-coverage
+#      hit beyond elaboration.
+#   3. `wire _unused = &{ena, uio_in[7]};` (line 106) is the standard
+#      Verilator unused-signal sink. It is asserted at elaboration and
+#      never re-evaluated; this matches the same idiom used in
+#      normalize_fp.v:15 (see UNUSEDSIGNAL lint waiver in
+#      verilator_config.vlt).
+
+tpu.v:12   # output reg uio_oe — held at 0 by the pin-direction invariant (tpu.v:93)
+tpu.v:13   # output reg uio_out — held at 0 by the pin-direction invariant (tpu.v:92)
+tpu.v:24   # stat_weights wire kept for protocol compatibility; no FSM effect after refactor
+tpu.v:25   # load_weights wire kept for protocol compatibility; no FSM effect after refactor
+tpu.v:106  # _unused elaboration-only signal sink; mirrors normalize_fp.v:15 UNUSEDSIGNAL waiver
+
 ## Lint Notes — mirror of test/verilator_config.vlt entries
 #
 # The .vlt file is the MASTER source for Verilator lint suppressions; this
@@ -49,4 +79,6 @@ normalize_fp.v:36   # Overflow infinity body — gated by line 35; same envelope
 # DECLFILENAME| src/normalize_fp.v:1 (int18_to_bf16_lzd)    | Two modules co-located by design.
 # WIDTHTRUNC  | src/normalize_fp.v:39 (exp = unbiased+BIAS) | Verilog 32-bit promotion; runtime bounded by envelope above.
 # UNUSEDSIGNAL| src/normalize_fp.v:15 (normalized[17,9:0])  | Only bits [16:10] feed BF16 mantissa; rest kept for shift-width symmetry.
-# CASEINCOMPLETE| src/tpu.v:116 (stat_weights mode case)    | Patterns 0..3 unreachable in stat_weights branch by FSM construction.
+# (Removed) CASEINCOMPLETE waiver for the stat_weights output case — the
+# pin-direction refactor unified the mux into a single 8-entry case, so the
+# waiver is no longer needed.

@@ -76,65 +76,33 @@ module tt_um_tpu (
         .c11(outputs[3])
     );
 
-    // Buffer of output after clearing previous
-    reg [15:0] tail_hold;
-    reg [15:0] hold2;
+    // Buffer of outputs[3] low byte before it is overwritten by the next
+    // systolic round; used at mem_addr=7 because the array has advanced.
+    reg [7:0] tail_hold;
 
     always @(posedge clk) begin
-        if (mem_addr == 3'b101) begin
-            hold2 <= outputs[2];
-            tail_hold <= {8'b0, outputs[3][7:0]};
-        end else if (mem_addr == 3'b110) begin
-            if (stat_weights) begin
-                tail_hold <= outputs[3];
-            end else begin
-                hold2 <= 0;
-                tail_hold <= {8'b0, outputs[3][7:0]};
-            end
+        if (mem_addr == 3'b101 || mem_addr == 3'b110) begin
+            tail_hold <= outputs[3][7:0];
         end
     end
 
+    // uio[7:0] are control inputs only — never drive the bus.
+    // bf16 results stream one byte per cycle on uo_out across all modes.
     always @(*) begin
-        uo_out  = 8'b0;
         uio_out = 8'b0;
         uio_oe  = 8'b0;
-
-        if (!stat_weights) begin
-            uio_oe = 8'b00000000;
-            case (mem_addr)
-                3'b000: uo_out = outputs[0][15:8];
-                3'b001: uo_out = outputs[0][7:0];
-                3'b010: uo_out = outputs[1][15:8];
-                3'b011: uo_out = outputs[1][7:0];
-                3'b100: uo_out = outputs[2][15:8];
-                3'b101: uo_out = outputs[2][7:0];
-                3'b110: uo_out = outputs[3][15:8];
-                3'b111: uo_out = tail_hold[7:0];
-            endcase
-        end else begin
-            uio_oe = 8'b11111111;
-            case (mem_addr)
-                3'b100: begin
-                    uo_out  = outputs[0][15:8];
-                    uio_out = outputs[0][7:0];
-                end
-                3'b101: begin
-                    uo_out  = outputs[1][15:8];
-                    uio_out = outputs[1][7:0];
-                end
-                3'b110: begin
-                    uo_out  = hold2[15:8];
-                    uio_out = hold2[7:0];
-                end
-                3'b111: begin
-                    uo_out  = tail_hold[15:8];
-                    uio_out = tail_hold[7:0];
-                end
-                default: ;
-            endcase
-        end
+        case (mem_addr)
+            3'b000: uo_out = outputs[0][15:8];
+            3'b001: uo_out = outputs[0][7:0];
+            3'b010: uo_out = outputs[1][15:8];
+            3'b011: uo_out = outputs[1][7:0];
+            3'b100: uo_out = outputs[2][15:8];
+            3'b101: uo_out = outputs[2][7:0];
+            3'b110: uo_out = outputs[3][15:8];
+            3'b111: uo_out = tail_hold;
+        endcase
     end
 
-    wire _unused = &{ena, uio_in[7:3]};
+    wire _unused = &{ena, uio_in[7]};
 
 endmodule
