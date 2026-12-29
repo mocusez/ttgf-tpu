@@ -53,11 +53,11 @@ module lzd18 (
     integer i;
     always @(*) begin
         lz = 5'd18; // Default to 18 if all zeros
+        // Last assignment wins, so the highest set bit decides.
+        // Do not break out by writing to i: synthesis ignores it.
         for (i = 0; i < 18; i = i + 1) begin
-            if (x[17 - i] == 1'b1) begin
-                lz = i[4:0];
-                i=17;
-            end
+            if (x[i])
+                lz = 5'd17 - i[4:0];
         end
     end
 endmodule
